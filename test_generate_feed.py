@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import xml.etree.ElementTree as ET
-from generate_feed import ROOT, candidate, select, xml_file, valid_ean
+from generate_feed import ROOT, Shopify, candidate, select, xml_file, valid_ean
 
 CFG = json.loads((ROOT / "config.json").read_text())
 BASE = {
@@ -19,6 +19,31 @@ BASE = {
 }
 
 class Tests(unittest.TestCase):
+    def test_empty_variant_query_falls_back_to_products(self):
+        shop = object.__new__(Shopify)
+        v = copy.deepcopy(BASE)
+        product = v.pop("product")
+        page = lambda nodes, more=False, cursor=None: {
+            "nodes": nodes, "pageInfo": {"hasNextPage": more, "endCursor": cursor}}
+        product["variants"] = page([v], True, "next")
+        v2 = {**v, "id": "gid://shopify/ProductVariant/12346"}
+        def query(q, variables=None):
+            if "shop {" in q:
+                return {"shop":{"currencyCode":"HUF","taxesIncluded":True,"primaryDomain":{"host":"igenyesotthon.hu"}}}
+            if "query BianoVariants" in q:
+                self.assertNotIn("product_status", q)
+                return {"productVariants": page([])}
+            if "query BianoProducts" in q:
+                return {"products": page([product])}
+            if "query BianoProductVariants" in q:
+                self.assertEqual(variables["after"], "next")
+                return {"product":{"variants": page([v2])}}
+            self.fail(q)
+        shop.query = query
+        rows = list(shop.variants(CFG))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1]["product"]["title"], BASE["product"]["title"])
+
     def test_basics(self):
         r, reason = candidate(copy.deepcopy(BASE), CFG)
         self.assertIsNone(reason)

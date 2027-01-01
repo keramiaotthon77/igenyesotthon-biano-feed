@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 QUERY = """
 query BianoVariants($after: String) {
-  productVariants(first: 50, after: $after, query: "product_status:ACTIVE") {
+  productVariants(first: 50, after: $after) {
     pageInfo { hasNextPage endCursor }
     nodes {
       id title price barcode inventoryQuantity availableForSale
@@ -27,6 +27,40 @@ query BianoVariants($after: String) {
       product {
         id title handle status onlineStoreUrl description vendor productType tags
         hasOnlyDefaultVariant isGiftCard featuredImage { url }
+      }
+    }
+  }
+}
+"""
+
+PRODUCT_QUERY = """
+query BianoProducts($after: String) {
+  products(first: 10, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      id title handle status onlineStoreUrl description vendor productType tags
+      hasOnlyDefaultVariant isGiftCard featuredImage { url }
+      variants(first: 20) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id title price barcode inventoryQuantity availableForSale
+          image { url }
+          selectedOptions { name value }
+        }
+      }
+    }
+  }
+}
+"""
+PRODUCT_VARIANTS_QUERY = """
+query BianoProductVariants($id: ID!, $after: String) {
+  product(id: $id) {
+    variants(first: 50, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        id title price barcode inventoryQuantity availableForSale
+        image { url }
+        selectedOptions { name value }
       }
     }
   }
@@ -103,17 +137,46 @@ class Shopify:
             raise RuntimeError("Nem az Igényes Otthon boltjához kapcsolódtunk.")
         if shop["currencyCode"] != "HUF" or not shop["taxesIncluded"]:
             raise RuntimeError("A feed HUF és bruttó árakat igényel; ellenőrizd a Shopify beállításokat.")
-        cursor = None
+        print("Shopify kapcsolat: ellenőrizve (Igényes Otthon, HUF, bruttó ár).")
+        count = 0
+        for page in self.pages(lambda cursor: self.query(QUERY, {"after": cursor})["productVariants"]):
+            count += len(page["nodes"])
+            yield from page["nodes"]
+        if count:
+            print(f"Shopify közvetlen variánslekérdezés: {count} elem.")
+            return
+        print("Közvetlen variánslekérdezés üres; tartalék terméklekérdezés indul.")
+        product_count = 0
+        for page in self.pages(lambda cursor: self.query(PRODUCT_QUERY, {"after": cursor})["products"]):
+            for product in page["nodes"]:
+                product_count += 1
+                product = dict(product)
+                initial = product.pop("variants")
+                def subsequent(cursor):
+                    result = self.query(PRODUCT_VARIANTS_QUERY, {"id": product["id"], "after": cursor})
+                    if not result.get("product"):
+                        raise RuntimeError("A termék a lapozás közben eltűnt; új futtatás szükséges.")
+                    return result["product"]["variants"]
+                for variant_page in self.pages(subsequent, initial):
+                    for variant in variant_page["nodes"]:
+                        count += 1
+                        yield {**variant, "product": product}
+        print(f"Shopify tartalék lekérdezés: {product_count} termék, {count} változat.")
+
+    @staticmethod
+    def pages(fetch, initial=None):
+        page = initial if initial is not None else fetch(None)
         seen = set()
         while True:
-            page = self.query(QUERY, {"after": cursor})["productVariants"]
-            yield from page["nodes"]
+            yield page
             if not page["pageInfo"]["hasNextPage"]:
                 break
             cursor = page["pageInfo"]["endCursor"]
             if not cursor or cursor in seen:
                 raise RuntimeError("Hibas Shopify lapozas; a feed nem kerul ki.")
             seen.add(cursor)
+            page = fetch(cursor)
+
 
 def numeric_id(gid):
     value = str(gid).rsplit("/", 1)[-1]
