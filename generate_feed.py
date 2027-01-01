@@ -190,6 +190,16 @@ def valid_ean(barcode):
         return ""
     return v if (sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(reversed(v))) % 10 == 0) else ""
 
+def preferred_group(vendor, cfg):
+    # Explicit brand aliases, allowing suffixes such as the supplier's country.
+    vendor = normalize(vendor)
+    for group, rule in cfg.get("preferred_vendor_groups", {}).items():
+        for alias in rule["aliases"]:
+            alias = normalize(alias)
+            if vendor == alias or vendor.startswith(alias + " "):
+                return group
+    return None
+
 def candidate(v, cfg):
     p = v["product"]
     if p["status"] != "ACTIVE" or not p.get("onlineStoreUrl") or p.get("isGiftCard"):
@@ -204,6 +214,7 @@ def candidate(v, cfg):
     if normalize(cfg["exclude_tag"]) in tags:
         return None, "kizart tag"
     vendor = normalize(p.get("vendor"))
+    group = preferred_group(vendor, cfg)
     if vendor in {normalize(x) for x in cfg["exclude_vendors"]}:
         return None, "kizart marka"
     if cfg["include_vendors"] and vendor not in {normalize(x) for x in cfg["include_vendors"]}:
@@ -212,7 +223,7 @@ def candidate(v, cfg):
     if any(normalize(k) in product_text for k in cfg["exclude_keywords"] if k):
         return None, "kizart kifejezes"
     matching = [i for i, k in enumerate(cfg["include_keywords"]) if k and normalize(k) in product_text]
-    if not tagged and (cfg["only_tagged"] or (cfg["include_keywords"] and not matching)):
+    if not tagged and (cfg["only_tagged"] or (cfg["include_keywords"] and not matching and not group)):
         return None, "kategoriakivul"
     picture = (v.get("image") or p.get("featuredImage") or {}).get("url")
     if not picture or urllib.parse.urlsplit(picture).scheme != "https":
@@ -237,6 +248,7 @@ def candidate(v, cfg):
         "ean": valid_ean(v.get("barcode")), "delivery": delay,
         "params": [(safe(o["name"]), safe(o["value"])) for o in v.get("selectedOptions", [])
                    if normalize(o["name"]) != "title" and o["value"] != "Default Title"],
+        "preferred_group": group,
         "priority": (-int(tagged), min(matching, default=999), int(vid))
     }
     return row, None
@@ -258,7 +270,31 @@ def select(variants, cfg):
     limit = cfg["maximum_items"]
     if type(limit) is not int or limit < 1:
         raise ValueError("A maximum_items csak pozitív egész szám lehet.")
-    return candidates[:limit], skipped, len(candidates)
+    selected = []
+    selected_ids = set()
+    def add(row):
+        if len(selected) < limit and row["id"] not in selected_ids:
+            selected.append(row)
+            selected_ids.add(row["id"])
+    # User-tagged items retain priority over automatic reservations.
+    for row in candidates:
+        if row["priority"][0] == -1:
+            add(row)
+    for group, rule in cfg.get("preferred_vendor_groups", {}).items():
+        reserved = rule["reserved_items"]
+        if type(reserved) is not int or reserved < 0:
+            raise ValueError("Érvénytelen márka-kvóta")
+        already = sum(r["preferred_group"] == group for r in selected)
+        for row in candidates:
+            if already >= reserved or len(selected) >= limit:
+                break
+            if row["preferred_group"] == group and row["id"] not in selected_ids:
+                add(row)
+                already += 1
+        print(f"Márka {group}: alkalmas {sum(r['preferred_group'] == group for r in candidates)}, kiválasztva {already}.")
+    for row in candidates:
+        add(row)
+    return selected, skipped, len(candidates)
 
 def xml_file(rows, path, publish=False):
     if not rows:

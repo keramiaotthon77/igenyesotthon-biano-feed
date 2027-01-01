@@ -8,6 +8,10 @@
   "only_tagged": false,
   "include_vendors": [],
   "exclude_vendors": [],
+  "preferred_vendor_groups": {
+    "Easy Life": {"aliases": ["Easy Life", "Easy Life Design", "EasyLife"], "reserved_items": 20},
+    "Duo Gift": {"aliases": ["Duo Gift", "DuoGift", "Duo-Gift"], "reserved_items": 20}
+  },
   "include_keywords": ["tiffany", "lámpa", "padlóváza", "váza", "asztalterítő", "asztali futó", "díszpárna", "párnahuzat", "pléd", "takaró", "dekoráció"],
   "exclude_keywords": ["szalvéta", "ajándékkártya", "villanykörte", "izzó"],
   "stock_delivery_days": null,

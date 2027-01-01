@@ -73,6 +73,23 @@ class Tests(unittest.TestCase):
         self.assertEqual(eligible, 2)
         self.assertEqual(rows[0]["id"], "12346")
 
+    def test_brand_reservations(self):
+        cfg = copy.deepcopy(CFG)
+        cfg["maximum_items"] = 3
+        rows = []
+        for i, vendor in enumerate(["Unrelated", "Easy Life Design", "DuoGift", "Other"]):
+            v = copy.deepcopy(BASE)
+            v["id"] = f"gid://shopify/ProductVariant/{200+i}"
+            v["product"]["vendor"] = vendor
+            v["product"]["title"] = "Tiffany lámpa" if vendor in ("Unrelated", "Other") else "Porcelán étkészlet"
+            v["product"]["productType"] = "Étkészlet"
+            rows.append(v)
+        result, _, eligible = select(rows, cfg)
+        self.assertEqual(eligible, 4)
+        self.assertEqual({r["vendor"] for r in result}, {"Unrelated", "Easy Life Design", "DuoGift"})
+        rows[1]["inventoryQuantity"] = 0
+        self.assertIsNone(candidate(rows[1], cfg)[0])
+
     def test_xml_and_delivery_guard(self):
         cfg = copy.deepcopy(CFG)
         row, _ = candidate(BASE, cfg)

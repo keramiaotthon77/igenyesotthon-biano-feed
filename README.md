@@ -40,6 +40,7 @@ A futás eredményénél töltsd le a biano-preview artifactot, benne a termekli
 - maximum_items: 150 variáns, nem feltétlenül 150 különböző termék.
 - include_keywords: induló termékkategóriák prioritási sorrendben.
 - include_vendors / exclude_vendors: opcionális márkaszűrés (pontos név).
+- preferred_vendor_groups: Easy Life és Duo Gift márkánként 20 fenntartott helyet kap, amennyiben van elegendő alkalmas változat. A kategóriakulcsszavak ezeknél nem kötelezők, de minden egyéb szűrés érvényes. A kézzel biano címkézett termékek elsőbbséget élveznek; a szabad helyek a normál prioritás szerint töltődnek fel.
 - only_tagged: true esetén kizárólag a biano címkével ellátott termékek.
 - biano címke: kategóriától független prioritás (az ár-, márka-, kizárási és készletszűrés marad).
 - biano-kizar címke: mindig kizárja a terméket.
