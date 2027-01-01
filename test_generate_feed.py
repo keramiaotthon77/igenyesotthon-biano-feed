@@ -1,0 +1,76 @@
+import copy
+import json
+import tempfile
+import unittest
+from pathlib import Path
+import xml.etree.ElementTree as ET
+from generate_feed import ROOT, candidate, select, xml_file, valid_ean
+
+CFG = json.loads((ROOT / "config.json").read_text())
+BASE = {
+    "id": "gid://shopify/ProductVariant/12345", "title": "140x180 cm", "price": "12990.00",
+    "barcode": "4006381333931", "inventoryQuantity": 2, "availableForSale": True,
+    "image": None, "selectedOptions": [{"name": "Méret", "value": "140x180 cm"}],
+    "product": {"id": "gid://shopify/Product/99", "status": "ACTIVE",
+         "onlineStoreUrl": "https://igenyesotthon.hu/products/test", "description": "Árvíztűrő & tükör <teszt>",
+         "title": "Gobelin asztalterítő", "handle": "test", "vendor": "Cortimex",
+         "productType": "Asztalterítő", "tags": [], "isGiftCard": False, "hasOnlyDefaultVariant": False,
+         "featuredImage": {"url": "https://cdn.shopify.com/test.jpg"}}
+}
+
+class Tests(unittest.TestCase):
+    def test_basics(self):
+        r, reason = candidate(copy.deepcopy(BASE), CFG)
+        self.assertIsNone(reason)
+        self.assertEqual(r["id"], "12345")
+        self.assertEqual(r["price"], "12990.00")
+        self.assertIn("?variant=12345", r["url"])
+        self.assertEqual(r["ean"], "4006381333931")
+        self.assertIsNone(r["delivery"])
+
+    def test_filters(self):
+        for key, value in (("inventoryQuantity", 0), ("availableForSale", False), ("price", "1000")):
+            v = copy.deepcopy(BASE)
+            v[key] = value
+            self.assertIsNone(candidate(v, CFG)[0])
+        for key, value in (("status", "DRAFT"), ("onlineStoreUrl", None), ("tags", ["biano-kizar"]), ("isGiftCard", True)):
+            v = copy.deepcopy(BASE)
+            v["product"][key] = value
+            self.assertIsNone(candidate(v, CFG)[0])
+
+    def test_limit_manual_priority(self):
+        cfg = copy.deepcopy(CFG)
+        cfg["maximum_items"] = 1
+        v = copy.deepcopy(BASE)
+        v["id"] = "gid://shopify/ProductVariant/12346"
+        v["product"]["tags"] = ["biano"]
+        rows, _, eligible = select([BASE, v], cfg)
+        self.assertEqual(eligible, 2)
+        self.assertEqual(rows[0]["id"], "12346")
+
+    def test_xml_and_delivery_guard(self):
+        cfg = copy.deepcopy(CFG)
+        row, _ = candidate(BASE, cfg)
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "biano.xml"
+            with self.assertRaises(RuntimeError):
+                xml_file([row], f, True)
+            self.assertFalse(f.exists())
+            cfg["vendor_delivery_days"]["Cortimex"] = 7
+            row, _ = candidate(BASE, cfg)
+            xml_file([row], f, True)
+            root = ET.parse(f)
+            self.assertEqual(root.findtext("SHOPITEM/DESCRIPTION"), BASE["product"]["description"])
+            self.assertEqual(root.findtext("SHOPITEM/DELIVERY_DATE"), "7")
+            self.assertEqual(root.findtext("SHOPITEM/PARAM/VAL"), "140x180 cm")
+            original = f.read_bytes()
+            with self.assertRaises(RuntimeError):
+                xml_file([], f, True)
+            self.assertEqual(f.read_bytes(), original)
+
+    def test_barcode(self):
+        self.assertEqual(valid_ean("4006381333932"), "")
+        self.assertEqual(valid_ean("not-an-ean"), "")
+
+if __name__ == "__main__":
+    unittest.main()

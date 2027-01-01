@@ -1,0 +1,15 @@
+{
+  "shop_domain": "igenyesotthon.hu",
+  "api_version": "2026-10",
+  "minimum_price_huf": 5000,
+  "maximum_items": 150,
+  "include_tag": "biano",
+  "exclude_tag": "biano-kizar",
+  "only_tagged": false,
+  "include_vendors": [],
+  "exclude_vendors": [],
+  "include_keywords": ["tiffany", "lámpa", "padlóváza", "váza", "asztalterítő", "asztali futó", "díszpárna", "párnahuzat", "pléd", "takaró", "dekoráció"],
+  "exclude_keywords": ["szalvéta", "ajándékkártya", "villanykörte", "izzó"],
+  "stock_delivery_days": null,
+  "vendor_delivery_days": {"Cortimex": null}
+}

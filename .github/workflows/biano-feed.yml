@@ -1,0 +1,86 @@
+name: Igényes Otthon – Biano XML
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview: ellenőrzés; publish: nyilvános XML frissítése"
+        type: choice
+        default: preview
+        options:
+          - preview
+          - publish
+  schedule:
+    - cron: '35 0,6,12,18 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: biano-feed
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: github.event_name == 'workflow_dispatch' || vars.BIANO_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      publish: ${{ steps.mode.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Tesztek
+        run: python -m unittest -v
+      - id: mode
+        env:
+          REQUESTED_MODE: ${{ inputs.mode }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "schedule" ] || [ "$REQUESTED_MODE" = "publish" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Feed generálása
+        env:
+          SHOPIFY_SHOP: ${{ secrets.SHOPIFY_SHOP }}
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+          SHOPIFY_ACCESS_TOKEN: ${{ secrets.SHOPIFY_ACCESS_TOKEN }}
+          PUBLISH: ${{ steps.mode.outputs.publish }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            python generate_feed.py --publish
+          else
+            python generate_feed.py
+          fi
+      - name: Terméklista és előnézet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: biano-preview
+          path: preview/
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Publikálandó XML
+        if: steps.mode.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+  deploy:
+    needs: generate
+    if: needs.generate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: XML közzététele
+        id: deployment
+        uses: actions/deploy-pages@v4
