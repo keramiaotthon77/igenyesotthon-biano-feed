@@ -51,7 +51,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(r["price"], "12990.00")
         self.assertIn("?variant=12345", r["url"])
         self.assertEqual(r["ean"], "4006381333931")
-        self.assertIsNone(r["delivery"])
+        self.assertEqual(r["delivery"], 7)
 
     def test_filters(self):
         for key, value in (("inventoryQuantity", 0), ("availableForSale", False), ("price", "1000"), ("price", "5000")):
@@ -111,8 +111,22 @@ class Tests(unittest.TestCase):
         rows[1]["inventoryQuantity"] = 0
         self.assertIsNone(candidate(rows[1], cfg)[0])
 
+    def test_shipping_and_vendor_exclusions(self):
+        for vendor, days in [("Mauro Ferretti",14), ("Clayre&Eef NL",30), ("Mauro Ferretti HU",7), ("Cortimex",7), ("Easy Life Design",7)]:
+            v = copy.deepcopy(BASE)
+            v["product"]["vendor"] = vendor
+            row, _ = candidate(v, CFG)
+            self.assertEqual(row["delivery"], days)
+        for vendor in ["SZELMOB", "Fridolin"]:
+            v = copy.deepcopy(BASE)
+            v["product"]["vendor"] = vendor
+            row, reason = candidate(v, CFG)
+            self.assertIsNone(row)
+            self.assertEqual(reason, "kizart marka")
+
     def test_xml_and_delivery_guard(self):
         cfg = copy.deepcopy(CFG)
+        cfg["stock_delivery_days"] = None
         row, _ = candidate(BASE, cfg)
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "biano.xml"

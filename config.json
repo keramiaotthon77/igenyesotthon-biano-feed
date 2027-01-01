@@ -7,12 +7,16 @@
   "exclude_tag": "biano-kizar",
   "only_tagged": false,
   "include_vendors": [],
-  "exclude_vendors": [],
+  "exclude_vendors": [
+    "SZELMOB",
+    "Fridolin"
+  ],
   "preferred_vendor_groups": {},
   "include_keywords": [],
   "exclude_keywords": [],
-  "stock_delivery_days": null,
+  "stock_delivery_days": 7,
   "vendor_delivery_days": {
-    "Cortimex": null
+    "Mauro Ferretti": 14,
+    "Clayre&Eef NL": 30
   }
 }

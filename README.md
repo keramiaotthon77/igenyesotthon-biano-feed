@@ -44,9 +44,9 @@ A futás eredményénél töltsd le a biano-preview artifactot, benne a termekli
 - only_tagged: true esetén kizárólag a biano címkével ellátott termékek.
 - biano címke: kategóriától független prioritás (az ár-, márka-, kizárási és készletszűrés marad).
 - biano-kizar címke: mindig kizárja a terméket.
-- stock_delivery_days: a saját raktáros termék valós, Biano szerinti rendelkezésre állási ideje napokban.
-- vendor_delivery_days: márkánkénti kivétel, különösen Cortimex beszállítói készlet.
-A null érték megerősítendő. Éles publikálás előtt töltsd ki a tényleges adatokat; ne tekintsük
+- stock_delivery_days: alapértelmezésben 7 naptári nap (5 munkanap).
+- vendor_delivery_days: Mauro Ferretti 14 naptári nap (10 munkanap), Clayre&Eef NL 30 naptári nap. Mauro Ferretti HU és a többi márka 7 nap.
+A SZELMOB és Fridolin márka teljesen kizárva. A null érték megerősítendő. Éles publikálás előtt töltsd ki a tényleges adatokat; ne tekintsük
 a beszállítói készletet automatikusan azonnal elérhető saját raktárkészletnek.
 A program kizárja a nulla/negatív készletet akkor is, ha a Shopify engedi a túleladást.
 A Shopify alapdevizának HUF-nak, az áraknak bruttónak kell lenniük.
