@@ -2,18 +2,17 @@
   "shop_domain": "igenyesotthon.hu",
   "api_version": "2026-10",
   "minimum_price_huf": 5000,
-  "maximum_items": 150,
+  "maximum_items": null,
   "include_tag": "biano",
   "exclude_tag": "biano-kizar",
   "only_tagged": false,
   "include_vendors": [],
   "exclude_vendors": [],
-  "preferred_vendor_groups": {
-    "Easy Life": {"aliases": ["Easy Life", "Easy Life Design", "EasyLife"], "reserved_items": 20},
-    "Duo Gift": {"aliases": ["Duo Gift", "DuoGift", "Duo-Gift"], "reserved_items": 20}
-  },
-  "include_keywords": ["tiffany", "lámpa", "padlóváza", "váza", "asztalterítő", "asztali futó", "díszpárna", "párnahuzat", "pléd", "takaró", "dekoráció"],
-  "exclude_keywords": ["szalvéta", "ajándékkártya", "villanykörte", "izzó"],
+  "preferred_vendor_groups": {},
+  "include_keywords": [],
+  "exclude_keywords": [],
   "stock_delivery_days": null,
-  "vendor_delivery_days": {"Cortimex": null}
+  "vendor_delivery_days": {
+    "Cortimex": null
+  }
 }

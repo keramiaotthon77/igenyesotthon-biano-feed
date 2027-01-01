@@ -54,7 +54,7 @@ class Tests(unittest.TestCase):
         self.assertIsNone(r["delivery"])
 
     def test_filters(self):
-        for key, value in (("inventoryQuantity", 0), ("availableForSale", False), ("price", "1000")):
+        for key, value in (("inventoryQuantity", 0), ("availableForSale", False), ("price", "1000"), ("price", "5000")):
             v = copy.deepcopy(BASE)
             v[key] = value
             self.assertIsNone(candidate(v, CFG)[0])
@@ -73,9 +73,30 @@ class Tests(unittest.TestCase):
         self.assertEqual(eligible, 2)
         self.assertEqual(rows[0]["id"], "12346")
 
+    def test_unlimited_all_categories_above_threshold(self):
+        cfg = copy.deepcopy(CFG)
+        self.assertIsNone(cfg["maximum_items"])
+        variants = []
+        for i in range(160):
+            v = copy.deepcopy(BASE)
+            v["id"] = f"gid://shopify/ProductVariant/{2000+i}"
+            v["price"] = "5000.01"
+            v["product"]["vendor"] = "Any vendor"
+            v["product"]["title"] = "Szalvéta"
+            v["product"]["productType"] = "Egyéb"
+            variants.append(v)
+        rows, _, eligible = select(variants, cfg)
+        self.assertEqual(len(rows), 160)
+        self.assertEqual(eligible, 160)
+        variants[0]["price"] = "5000"
+        self.assertIsNone(candidate(variants[0], cfg)[0])
+
     def test_brand_reservations(self):
         cfg = copy.deepcopy(CFG)
         cfg["maximum_items"] = 3
+        cfg["preferred_vendor_groups"] = {
+            "Easy Life": {"aliases": ["Easy Life Design"], "reserved_items": 20},
+            "Duo Gift": {"aliases": ["DuoGift"], "reserved_items": 20}}
         rows = []
         for i, vendor in enumerate(["Unrelated", "Easy Life Design", "DuoGift", "Other"]):
             v = copy.deepcopy(BASE)

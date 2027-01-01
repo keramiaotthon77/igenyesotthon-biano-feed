@@ -36,11 +36,11 @@ A futás eredményénél töltsd le a biano-preview artifactot, benne a termekli
 
 ## 4. Szabályozás (config.json)
 
-- minimum_price_huf: induláskor 5 000 Ft, javaslatként.
-- maximum_items: 150 variáns, nem feltétlenül 150 különböző termék.
-- include_keywords: induló termékkategóriák prioritási sorrendben.
+- minimum_price_huf: 5 000 Ft; csak szigorúan e fölötti árak kerülnek be.
+- maximum_items: null = nincs mennyiségi korlát, minden alkalmas variáns bekerül.
+- include_keywords / exclude_keywords: üres listák, nincs kategória- vagy kulcsszószűrés.
 - include_vendors / exclude_vendors: opcionális márkaszűrés (pontos név).
-- preferred_vendor_groups: Easy Life és Duo Gift márkánként 20 fenntartott helyet kap, amennyiben van elegendő alkalmas változat. A kategóriakulcsszavak ezeknél nem kötelezők, de minden egyéb szűrés érvényes. A kézzel biano címkézett termékek elsőbbséget élveznek; a szabad helyek a normál prioritás szerint töltődnek fel.
+- preferred_vendor_groups: üres, nincs márkakvóta; valamennyi márka bekerülhet.
 - only_tagged: true esetén kizárólag a biano címkével ellátott termékek.
 - biano címke: kategóriától független prioritás (az ár-, márka-, kizárási és készletszűrés marad).
 - biano-kizar címke: mindig kizárja a terméket.

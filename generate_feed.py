@@ -207,7 +207,7 @@ def candidate(v, cfg):
     if not v.get("availableForSale") or (v.get("inventoryQuantity") or 0) <= 0:
         return None, "nincs pozitiv keszlet"
     price = Decimal(v["price"])
-    if not price.is_finite() or price <= 0 or price < Decimal(str(cfg["minimum_price_huf"])):
+    if not price.is_finite() or price <= 0 or price <= Decimal(str(cfg["minimum_price_huf"])):
         return None, "arhatar"
     tags = {normalize(t) for t in p.get("tags", [])}
     tagged = normalize(cfg["include_tag"]) in tags
@@ -268,8 +268,10 @@ def select(variants, cfg):
             candidates.append(row)
     candidates.sort(key=lambda r: r["priority"])
     limit = cfg["maximum_items"]
+    if limit is None:
+        return candidates, skipped, len(candidates)
     if type(limit) is not int or limit < 1:
-        raise ValueError("A maximum_items csak pozitív egész szám lehet.")
+        raise ValueError("A maximum_items pozitív egész szám vagy null lehet.")
     selected = []
     selected_ids = set()
     def add(row):
@@ -348,6 +350,7 @@ def main():
     report(rows, ROOT / "preview" / "termeklista.csv")
     print(f"Alkalmas változat: {eligible}; kiválasztva: {len(rows)}; szállítási idő hiányzik: {sum(r['delivery'] is None for r in rows)}")
     print("Kizárások:", dict(skipped))
+    print("Márkák a feedben:", dict(sorted(Counter(r["vendor"] or "(nincs márka)" for r in rows).items())))
     xml_file(rows, ROOT / ("dist" if args.publish else "preview") / "biano.xml", args.publish)
     print("XML szerkezet ellenőrizve.")
 
